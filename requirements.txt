@@ -1,0 +1,39 @@
+# Sentiment Analyzer App Requirements
+# Compatible with Python 3.10+
+
+# Web Framework
+Flask==3.0.3
+Werkzeug==3.0.3
+Flask-Cors==4.0.0
+
+# Machine Learning & NLP
+transformers==4.46.3
+torch==2.8.0
+tokenizers==0.20.2
+
+# Data Processing
+pandas==2.2.3
+numpy==2.1.1
+
+# Web Scraping
+requests==2.32.3
+beautifulsoup4==4.12.3
+lxml==5.3.0
+selenium==4.21.0
+webdriver-manager==4.0.2
+
+# Text Processing & Analysis
+textblob==0.17.1
+
+# Visualization
+wordcloud==1.9.4
+matplotlib==3.9.2
+Pillow==10.4.0
+
+# Progress Bars
+tqdm==4.66.5
+
+# Notes:
+# - Selenium support now requires Microsoft Edge (Chromium) to be installed locally.
+# - webdriver-manager automatically downloads the matching Edge driver binary at runtime.
+# - If you encounter version conflicts, consider loosening the pins (e.g., transformers>=4.30.0).
