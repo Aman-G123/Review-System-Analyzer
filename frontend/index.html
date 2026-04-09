@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Sentiment Analyzer</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body class="dark-theme">
+    <!-- Animated background -->
+    <div class="background-animation">
+        <div class="floating-shapes">
+            <div class="shape shape-1"></div>
+            <div class="shape shape-2"></div>
+            <div class="shape shape-3"></div>
+            <div class="shape shape-4"></div>
+            <div class="shape shape-5"></div>
+        </div>
+    </div>
+
+    <div class="theme-switcher">
+        <button id="theme-toggle" class="theme-btn" onclick="toggleTheme()">
+            <span class="theme-icon">🌙</span>
+            <span class="theme-text">Dark</span>
+        </button>
+    </div>
+    
+    <div class="main-container">
+        <!-- Flash Messages -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            <div class="flash-messages">
+                {% for category, message in messages %}
+                    <div class="flash-message flash-{{ category }}">
+                        <span class="flash-text">{{ message }}</span>
+                        <button class="flash-close" onclick="this.parentElement.remove()">&times;</button>
+                    </div>
+                {% endfor %}
+            </div>
+        {% endif %}
+        {% endwith %}
+        
+        <!-- Legacy error display for compatibility -->
+        {% if error %}
+        <div class="flash-messages">
+            <div class="flash-message flash-error">
+                <span class="flash-text">{{ error }}</span>
+                <button class="flash-close" onclick="this.parentElement.remove()">&times;</button>
+            </div>
+        </div>
+        {% endif %}
+        
+        <!-- Glassy container for input forms -->
+        <div class="glass-container">
+            <h1>🎭 Review Sentiment Analyzer</h1>
+            
+            <!-- URL Input Form -->
+            <div class="input-section glass-card">
+                <div class="section-header">
+                    <h3>🔗 Analyze from URL</h3>
+                    <p class="section-desc">Paste an Amazon or Flipkart product link</p>
+                </div>
+                <form method="POST" class="url-form" id="urlForm">
+                    <div class="input-group">
+                        <input type="text" name="link" id="urlInput" placeholder="Search..." required>
+                        <button type="submit" class="glass-btn">
+                            <span>🚀 Analyze</span>
+                        </button>
+                    </div>
+                    <div class="form-options">
+                        <label for="max-pages-input" class="form-options-label">Review pages</label>
+                        <div class="form-options-controls">
+                            <input type="number"
+                                   name="max_pages"
+                                   id="max-pages-input"
+                                   min="{{ min_scrape_pages }}"
+                                   max="{{ max_scrape_pages }}"
+                                   value="{{ selected_max_pages }}">
+                            <span class="form-hint">Default {{ default_scrape_pages }} pages. Lower values finish faster.</span>
+                        </div>
+                    </div>
+                    <div class="form-options">
+                        <label for="scrape-strategy" class="form-options-label">Scraper mode</label>
+                        <div class="form-options-controls">
+                            <select name="scrape_strategy" id="scrape-strategy" class="glass-select">
+                                {% for option in scraper_strategies %}
+                                    <option value="{{ option.id }}" {% if option.id == selected_scraper_strategy %}selected{% endif %}>
+                                        {{ option.label }}
+                                    </option>
+                                {% endfor %}
+                            </select>
+                            <span class="form-hint">Selenium digs deeper, Basic runs faster with fewer details.</span>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            
+            <!-- Divider -->
+            <div class="divider">
+                <span class="divider-text">OR</span>
+            </div>
+            
+            <!-- CSV Upload Form -->
+            <div class="input-section glass-card">
+                <div class="section-header">
+                    <h3>📄 Upload CSV File</h3>
+                    <p class="section-desc">Upload a CSV file containing reviews</p>
+                </div>
+                <form method="POST" enctype="multipart/form-data" class="csv-form" id="csvForm">
+                    <div class="file-upload-area">
+                        <label for="csv_file" class="file-upload-label">
+                            <div class="upload-icon">📎</div>
+                            <div class="upload-text">
+                                <span class="upload-title">Choose CSV File</span>
+                                <span class="upload-subtitle">or drag and drop</span>
+                            </div>
+                        </label>
+                        <input type="file" name="csv_file" id="csv_file" accept=".csv" onchange="updateFileName(this)">
+                        <div class="file-name" id="file-name">No file selected</div>
+                    </div>
+                    <button type="submit" class="glass-btn">
+                        <span>📊 Analyze CSV</span>
+                    </button>
+                </form>
+                <div class="csv-help">
+                    <div class="help-icon">💡</div>
+                    <div class="help-text">
+                        <strong>CSV Format:</strong> Your file should contain a column with reviews/comments/text.<br>
+                        <span class="help-examples">Examples: 'review', 'reviews', 'comment', 'text', 'feedback'</span><br>
+                        <span class="help-examples">Maximum file size: 100MB</span>
+                    </div>
+                </div>
+            </div>
+
+            {% if error %}
+                <div class="error glass-card">
+                    <div class="error-icon">⚠️</div>
+                    <div class="error-text">{{ error }}</div>
+                </div>
+            {% endif %}
+        </div>
+
+        {% if result %}
+        <!-- Results section with 2-column layout -->
+        <div class="results-container">
+            <!-- Summary Cards -->
+            <div class="summary-section">
+                {% if result.source_url and result.source_url.startswith('http') %}
+                <div class="analysis-meta glass-card">
+                    <div class="meta-label">Product analyzed</div>
+                    <a class="meta-link" href="{{ result.source_url }}" target="_blank" rel="noopener">
+                        {{ result.source_url }} ↗
+                    </a>
+                </div>
+                <div class="analysis-meta glass-card meta-settings">
+                    <div class="meta-label">Scraper settings</div>
+                    <div class="meta-settings-chips">
+                        {% set strategy_label = scraper_strategy_labels.get(result.scraper_strategy) if result.scraper_strategy else 'Auto-select' %}
+                        <span class="meta-chip">{{ strategy_label }}</span>
+                        {% if result.max_pages is not none %}
+                        <span class="meta-chip">{{ result.max_pages }} page{% if result.max_pages != 1 %}s{% endif %}</span>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endif %}
+                <div class="stats-grid">
+                    <div class="stat-card glass-card">
+                        <div class="stat-icon">📊</div>
+                        <div class="stat-content">
+                            <div class="stat-number">{{ result.total_reviews }}</div>
+                            <div class="stat-label">Total Reviews</div>
+                        </div>
+                    </div>
+                    <div class="stat-card glass-card positive">
+                        <div class="stat-icon">😊</div>
+                        <div class="stat-content">
+                            <div class="stat-number">{{ result.positive }}</div>
+                            <div class="stat-label">Positive</div>
+                        </div>
+                    </div>
+                    <div class="stat-card glass-card negative">
+                        <div class="stat-icon">😔</div>
+                        <div class="stat-content">
+                            <div class="stat-number">{{ result.negative }}</div>
+                            <div class="stat-label">Negative</div>
+                        </div>
+                    </div>
+                    <div class="stat-card glass-card neutral">
+                        <div class="stat-icon">😐</div>
+                        <div class="stat-content">
+                            <div class="stat-number">{{ result.neutral }}</div>
+                            <div class="stat-label">Neutral</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- AI Summary Section -->
+            <div class="ai-summary-section glass-card">
+                <div class="ai-summary-header">
+                    <h3 class="section-title">🤖 Smart Summary</h3>
+                    <div class="ai-summary-controls">
+                        <div class="model-selector">
+                            <select id="modelSelect" class="glass-select">
+                                <option value="perplexity" selected>🔍 Perplexity (Sonar)</option>
+                                <option value="deepseek">🧠 DeepSeek (Chat V3.1 Free)</option>
+                                <option value="local">📋 Local Analysis</option>
+                            </select>
+                        </div>
+                        <div class="ai-summary-buttons">
+                            <button id="generateSummaryBtn" class="glass-btn ai-summary-btn" onclick="generateAISummary('{{ result_id }}')">
+                                <span id="summaryBtnText">✨ Generate Summary</span>
+                                <span id="summaryLoader" style="display: none;">🔄 Analyzing...</span>
+                            </button>
+                            <button id="retrySummaryBtn" class="glass-btn retry-btn" onclick="retryAISummary('{{ result_id }}')" style="display: none;" title="Try Again">
+                                <span>♻️</span>
+                            </button>
+                            <button id="localSummaryBtn" class="glass-btn local-summary-btn" onclick="generateLocalSummary('{{ result_id }}')" style="display: none;" title="Get Local Summary">
+                                <span>📋</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div id="aiSummaryContent" class="ai-summary-content" style="display: none;">
+                    <div class="summary-text" id="summaryText"></div>
+                </div>
+                <div id="aiSummaryError" class="ai-summary-error" style="display: none;">
+                    <div class="error-text" id="errorText">
+                        <span id="errorMessage"></span>
+                        <p class="error-hint">Try switching models or click ♻️ to retry with the current model.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Charts and Reviews in 2-column layout -->
+            <div class="content-grid">
+                <!-- Left Column: Charts -->
+                <div class="charts-section glass-card">
+                    <h3 class="section-title">📈 Visual Analysis</h3>
+                    <div class="charts-container">
+                        <div class="chart-item">
+                            <h4>Sentiment Distribution</h4>
+                            <img src="{{ url_for('static', filename=result.pie) }}" alt="Sentiment Pie Chart" class="chart-image">
+                        </div>
+                        <div class="chart-item">
+                            <h4>Word Cloud</h4>
+                            <img src="{{ url_for('static', filename=result.wordcloud) }}" alt="Word Cloud" class="chart-image">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right Column: Reviews -->
+                <div class="reviews-section glass-card">
+                    <h3 class="section-title">💬 Reviews & Sentiments</h3>
+                    <div class="reviews-container">
+                        {% if result.zipped_reviews %}
+                        {% for item in result.zipped_reviews %}
+                            {% set sentiment = item.sentiment %}
+                            {% set sentiment_class = 'positive' if sentiment == 'POSITIVE' else ('negative' if sentiment == 'NEGATIVE' else 'neutral') %}
+                            {% set sentiment_icon = '😊' if sentiment == 'POSITIVE' else ('😔' if sentiment == 'NEGATIVE' else '😐') %}
+                            <div class="review-item {{ sentiment_class }}">
+                                <div class="sentiment-badge">
+                                    <span class="sentiment-icon">{{ sentiment_icon }}</span>
+                                    <span class="sentiment-text">{{ sentiment }}</span>
+                                </div>
+                                <div class="review-text">
+                                    {% if item.title %}
+                                        <div class="review-title">{{ item.title }}</div>
+                                    {% endif %}
+                                    <div class="review-comment">{{ item.comment }}</div>
+                                    <div class="review-meta">
+                                        {% if item.rating %}
+                                            <span class="review-rating">⭐ {{ item.rating }}</span>
+                                        {% elif item.rating_text %}
+                                            <span class="review-rating">{{ item.rating_text }}</span>
+                                        {% endif %}
+                                        {% if item.author %}
+                                            <span class="review-author">By {{ item.author }}</span>
+                                        {% endif %}
+                                        {% if item.date %}
+                                            <span class="review-date">{{ item.date }}</span>
+                                        {% endif %}
+                                        {% if item.variant %}
+                                            <span class="review-variant">Variant: {{ item.variant }}</span>
+                                        {% endif %}
+                                        {% if item.verified_purchase %}
+                                            <span class="review-verified">✔ Verified Purchase</span>
+                                        {% endif %}
+                                        {% if item.helpful_votes %}
+                                            <span class="review-helpful">{{ item.helpful_votes }} found helpful</span>
+                                        {% endif %}
+                                        {% if item.images %}
+                                            <span class="review-images">📷 {{ item.images|length }} photos</span>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </div>
+                        {% endfor %}
+                        {% else %}
+                            <div class="empty-reviews">No reviews available for display.</div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- New Analysis Button Section -->
+        <div class="new-analysis-section">
+            <a href="/" class="glass-btn new-analysis-btn">🔄 New Analysis</a>
+        </div>
+        {% endif %}
+    </div>
+
+    <script>
+        // File upload filename display
+        function updateFileName(input) {
+            const fileName = document.getElementById('file-name');
+            if (input.files && input.files[0]) {
+                fileName.textContent = input.files[0].name;
+                fileName.style.color = 'var(--positive-color)';
+                fileName.style.fontWeight = '500';
+            } else {
+                fileName.textContent = 'No file selected';
+                fileName.style.color = 'var(--text-muted)';
+                fileName.style.fontWeight = '400';
+            }
+        }
+        
+        // Theme switcher functionality
+        function toggleTheme() {
+            const body = document.body;
+            const themeToggle = document.getElementById('theme-toggle');
+            const themeIcon = document.querySelector('.theme-icon');
+            const themeText = document.querySelector('.theme-text');
+            
+            if (body.classList.contains('dark-theme')) {
+                // Switch to light theme
+                body.classList.remove('dark-theme');
+                themeIcon.textContent = '🌙';
+                themeText.textContent = 'Dark';
+                localStorage.setItem('theme', 'light');
+            } else {
+                // Switch to dark theme
+                body.classList.add('dark-theme');
+                themeIcon.textContent = '☀️';
+                themeText.textContent = 'Light';
+                localStorage.setItem('theme', 'dark');
+            }
+        }
+        
+        // Load saved theme on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            const savedTheme = localStorage.getItem('theme');
+            const themeIcon = document.querySelector('.theme-icon');
+            const themeText = document.querySelector('.theme-text');
+            
+            if (savedTheme === 'light') {
+                // Only use light theme if explicitly saved
+                document.body.classList.remove('dark-theme');
+                themeIcon.textContent = '🌙';
+                themeText.textContent = 'Dark';
+            } else {
+                // Default to dark theme (both for null/undefined and 'dark')
+                document.body.classList.add('dark-theme');
+                themeIcon.textContent = '☀️';
+                themeText.textContent = 'Light';
+                // Set default theme in localStorage if not already set
+                if (!savedTheme) {
+                    localStorage.setItem('theme', 'dark');
+                }
+            }
+        });
+
+        // Add drag and drop functionality for file upload
+        document.addEventListener('DOMContentLoaded', function() {
+            const fileUploadLabel = document.querySelector('.file-upload-label');
+            const fileInput = document.getElementById('csv_file');
+
+            if (fileUploadLabel && fileInput) {
+                // Prevent default drag behaviors
+                ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+                    fileUploadLabel.addEventListener(eventName, preventDefaults, false);
+                    document.body.addEventListener(eventName, preventDefaults, false);
+                });
+
+                // Highlight drop area when item is dragged over it
+                ['dragenter', 'dragover'].forEach(eventName => {
+                    fileUploadLabel.addEventListener(eventName, highlight, false);
+                });
+
+                ['dragleave', 'drop'].forEach(eventName => {
+                    fileUploadLabel.addEventListener(eventName, unhighlight, false);
+                });
+
+                // Handle dropped files
+                fileUploadLabel.addEventListener('drop', handleDrop, false);
+
+                function preventDefaults(e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                }
+
+                function highlight(e) {
+                    fileUploadLabel.style.borderColor = 'var(--positive-color)';
+                    fileUploadLabel.style.backgroundColor = 'rgba(72, 187, 120, 0.1)';
+                }
+
+                function unhighlight(e) {
+                    fileUploadLabel.style.borderColor = '';
+                    fileUploadLabel.style.backgroundColor = '';
+                }
+
+                function handleDrop(e) {
+                    const dt = e.dataTransfer;
+                    const files = dt.files;
+
+                    if (files.length > 0) {
+                        fileInput.files = files;
+                        updateFileName(fileInput);
+                    }
+                }
+            }
+        });
+
+        // Clear forms and prevent form resubmission on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            // Clear all forms when page loads
+            function clearAllForms() {
+                document.getElementById('urlForm').reset();
+                document.getElementById('csvForm').reset();
+                
+                // Clear file input display
+                const fileUploadLabel = document.querySelector('.file-upload-label .upload-title');
+                if (fileUploadLabel) {
+                    fileUploadLabel.textContent = 'Choose CSV File';
+                }
+            }
+
+            // Clear forms on page load
+            clearAllForms();
+
+            // Prevent back button from resubmitting forms
+            window.addEventListener('pageshow', function(event) {
+                if (event.persisted) {
+                    clearAllForms();
+                }
+            });
+
+            // Clear forms after successful submission (if returning to page)
+            if (window.performance && window.performance.navigation.type === window.performance.navigation.TYPE_BACK_FORWARD) {
+                clearAllForms();
+            }
+        });
+
+        // AI Summary Generation
+        async function generateAISummary(resultId) {
+            const btn = document.getElementById('generateSummaryBtn');
+            const btnText = document.getElementById('summaryBtnText');
+            const loader = document.getElementById('summaryLoader');
+            const retryBtn = document.getElementById('retrySummaryBtn');
+            const localBtn = document.getElementById('localSummaryBtn');
+            const summaryContent = document.getElementById('aiSummaryContent');
+            const summaryText = document.getElementById('summaryText');
+            const errorDiv = document.getElementById('aiSummaryError');
+            const errorMessage = document.getElementById('errorMessage');
+            const modelSelect = document.getElementById('modelSelect');
+
+            // Get selected model
+            const selectedModel = modelSelect.value;
+
+            // Show loading state
+            btn.disabled = true;
+            btnText.style.display = 'none';
+            loader.style.display = 'inline';
+            errorDiv.style.display = 'none';
+            summaryContent.style.display = 'none';
+            retryBtn.style.display = 'none';
+            localBtn.style.display = 'none';
+
+            try {
+                const response = await fetch(`/generate_summary/${resultId}`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        model_type: selectedModel
+                    })
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    const modelBadge = data.model_used ? `<div class="model-badge">${getModelIcon(selectedModel)} ${data.model_used}</div>` : '';
+                    summaryText.innerHTML = `${modelBadge}${data.summary}`;
+                    summaryContent.style.display = 'block';
+                    btn.style.display = 'none'; // Hide generate button after successful generation
+                    retryBtn.style.display = 'none'; // Hide retry button on success
+                    localBtn.style.display = 'none'; // Hide local button on success
+                } else {
+                    errorMessage.textContent = data.error || 'Failed to generate AI summary';
+                    errorDiv.style.display = 'block';
+                    retryBtn.style.display = 'inline-block'; // Show retry button on error
+                    if (selectedModel !== 'local') {
+                        localBtn.style.display = 'inline-block'; // Show local summary option on error (unless already local)
+                    }
+                }
+            } catch (error) {
+                errorMessage.textContent = 'Network error: ' + error.message;
+                errorDiv.style.display = 'block';
+                retryBtn.style.display = 'inline-block'; // Show retry button on error
+                if (selectedModel !== 'local') {
+                    localBtn.style.display = 'inline-block'; // Show local summary option on error
+                }
+            } finally {
+                // Reset loading state
+                btn.disabled = false;
+                btnText.style.display = 'inline';
+                loader.style.display = 'none';
+            }
+        }
+
+        // Helper function to get model icon
+        function getModelIcon(modelType) {
+            const icons = {
+                'openrouter': '🤖',
+                'perplexity': '🔍',
+                'local': '📋'
+            };
+            return icons[modelType] || '🤖';
+        }
+
+        // Retry AI Summary Generation
+        async function retryAISummary(resultId) {
+            // Simply call the generate function again
+            await generateAISummary(resultId);
+        }
+
+        // Generate Local Summary (deprecated - use model selector instead)
+        async function generateLocalSummary(resultId) {
+            // Set model selector to local and generate
+            document.getElementById('modelSelect').value = 'local';
+            await generateAISummary(resultId);
+        }
+
+        // Load available models on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            // Only load models if we're on the results page
+            if (document.getElementById('modelSelect')) {
+                loadAvailableModels();
+            }
+        });
+
+        async function loadAvailableModels() {
+            try {
+                const response = await fetch('/get_models');
+                const data = await response.json();
+                
+                if (response.ok && data.models) {
+                    const modelSelect = document.getElementById('modelSelect');
+                    modelSelect.innerHTML = ''; // Clear existing options
+                    
+                    data.models.forEach(model => {
+                        const option = document.createElement('option');
+                        option.value = model.id;
+                        option.textContent = `${model.icon} ${model.name}`;
+                        if (!model.available) {
+                            option.textContent += ' (API Key Required)';
+                            option.disabled = true;
+                        }
+                        modelSelect.appendChild(option);
+                    });
+                }
+            } catch (error) {
+                console.error('Failed to load models:', error);
+            }
+        }
+    </script>
+</body>
+</html>

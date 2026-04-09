@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Sentiment Quick Summary</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <main class="popup">
+    <header class="header">
+      <h1>Quick Sentiment</h1>
+      <p class="subtitle">Works with Amazon &amp; Flipkart product pages</p>
+    </header>
+
+    <section class="input-section">
+      <label for="product-url" class="label">Product URL</label>
+      <div class="input-row">
+        <input id="product-url" type="url" placeholder="https://www.amazon.in/..." autocomplete="off" />
+        <button id="analyze-btn" class="primary" disabled>Analyze</button>
+      </div>
+      <div class="options-row">
+        <label for="max-pages" class="label">Review pages</label>
+        <input id="max-pages" type="number" min="1" max="20" value="5" />
+      </div>
+      <div class="options-row">
+        <label for="scrape-strategy" class="label">Scraper</label>
+        <select id="scrape-strategy">
+          <option value="selenium" selected>Selenium (deeper crawl)</option>
+          <option value="basic">Basic (faster scrape)</option>
+        </select>
+      </div>
+  <div class="helper">Paste a product link (or open it first). Default depth is 5 pages—lower values run faster; switch to Basic for the quickest scrape.</div>
+    </section>
+
+    <div id="status" class="status hidden">
+      <div class="spinner" aria-hidden="true"></div>
+      <span id="status-text">Contacting Flask backend…</span>
+    </div>
+
+    <div id="error" class="error hidden" role="alert"></div>
+
+    <section id="results" class="results hidden" aria-live="polite">
+      <div class="counts">
+        <div class="count positive">
+          <span class="icon">👍</span>
+          <div class="details">
+            <span class="value" id="positive-count">0</span>
+            <span class="label">Positive</span>
+          </div>
+        </div>
+        <div class="count negative">
+          <span class="icon">👎</span>
+          <div class="details">
+            <span class="value" id="negative-count">0</span>
+            <span class="label">Negative</span>
+          </div>
+        </div>
+        <div class="count neutral">
+          <span class="icon">😐</span>
+          <div class="details">
+            <span class="value" id="neutral-count">0</span>
+            <span class="label">Neutral</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="overall" id="overall">
+        <span class="chip" id="cached-chip">Cached</span>
+        <span id="overall-text">Overall: —</span>
+      </div>
+      <div class="meta-row">
+        <span class="meta-label">Scraper</span>
+        <span class="meta-value" id="strategy-used">—</span>
+      </div>
+
+      <ul class="samples" id="samples"></ul>
+
+      <a id="full-analysis-link" class="full-analysis" href="#" target="_blank" rel="noopener">Open Full Analysis ↗</a>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span class="footnote">Make sure the Flask app is running on http://127.0.0.1:5000</span>
+  </footer>
+
+  <script src="popup.js"></script>
+</body>
+</html>

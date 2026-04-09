@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "Sentiment Quick Summary",
+  "version": "1.0.0",
+  "description": "Get instant thumbs-up and thumbs-down sentiment summaries for Amazon and Flipkart products using your local analyzer.",
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Sentiment Quick Summary"
+  },
+  "permissions": ["storage", "activeTab", "scripting", "tabs"],
+  "host_permissions": [
+    "http://127.0.0.1:5000/*",
+    "http://localhost:5000/*",
+    "https://*.amazon.*/*",
+    "https://*.flipkart.*/*"
+  ]
+}
